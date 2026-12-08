@@ -13,9 +13,14 @@ import com.timetable.service.detector.ConflictDetector;
 
 import java.io.*;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.LocalTime;
 import java.util.*;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Standalone Embedded Server for 1-Click Execution in VS Code.
@@ -32,6 +37,9 @@ public class MainApp {
     private static final SectionDAO sectionDAO = new SectionDAO();
     private static final ScheduleDAO scheduleDAO = new ScheduleDAO();
     private static final FacultyLeaveDAO facultyLeaveDAO = new FacultyLeaveDAO();
+    private static final UserWorkspaceDAO userWorkspaceDAO = new UserWorkspaceDAO();
+    private static final SecureRandom secureRandom = new SecureRandom();
+    private static final String OTP_SECRET = "sms-timetable-otp-hmac-secret-2026";
 
     public static void main(String[] args) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(PORT), 0);
@@ -43,6 +51,9 @@ public class MainApp {
         server.createContext("/api/sections", new SectionsHandler());
         server.createContext("/api/schedules", new SchedulesHandler());
         server.createContext("/api/leaves", new LeavesHandler());
+        server.createContext("/api/auth/send-otp", new SendOtpHandler());
+        server.createContext("/api/auth/verify-otp", new VerifyOtpHandler());
+        server.createContext("/api/sync", new SyncHandler());
         server.createContext("/api/validate", new ValidateHandler());
         server.createContext("/api/audit", new AuditHandler());
 
@@ -323,6 +334,151 @@ public class MainApp {
                 }
             } catch (Exception e) {
                 sendJsonResponse(exchange, 500, Map.of("error", e.getMessage()));
+            }
+        }
+    }
+
+    private static String signOtp(String email, String code, long expiresAt) throws Exception {
+        String payload = email.toLowerCase() + "|" + code + "|" + expiresAt;
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(OTP_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        byte[] hash = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder(hash.length * 2);
+        for (byte b : hash) {
+            hex.append(String.format("%02x", b));
+        }
+        return hex.toString();
+    }
+
+    static class SendOtpHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            enableCors(exchange);
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, Map.of("ok", false, "error", "Method not allowed"));
+                return;
+            }
+            try {
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                JsonObject obj = JsonParser.parseString(body).getAsJsonObject();
+                String name = obj.has("name") ? obj.get("name").getAsString().trim() : "";
+                String email = obj.has("email") ? obj.get("email").getAsString().trim().toLowerCase() : "";
+
+                if (name.isEmpty()) {
+                    sendJsonResponse(exchange, 400, Map.of("ok", false, "error", "Please enter your full name."));
+                    return;
+                }
+                if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                    sendJsonResponse(exchange, 400, Map.of("ok", false, "error", "Please enter a valid email address."));
+                    return;
+                }
+
+                String code = String.valueOf(1000 + secureRandom.nextInt(9000));
+                long expiresAt = System.currentTimeMillis() + (10 * 60 * 1000L);
+                String token = signOtp(email, code, expiresAt);
+
+                Map<String, Object> resp = new LinkedHashMap<>();
+                resp.put("ok", true);
+                resp.put("token", token);
+                resp.put("expiresAt", expiresAt);
+                resp.put("mail_sent", false);
+                resp.put("demo_code", code);
+                sendJsonResponse(exchange, 200, resp);
+            } catch (Exception e) {
+                sendJsonResponse(exchange, 500, Map.of("ok", false, "error", e.getMessage()));
+            }
+        }
+    }
+
+    static class VerifyOtpHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            enableCors(exchange);
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, Map.of("ok", false, "error", "Method not allowed"));
+                return;
+            }
+            try {
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                JsonObject obj = JsonParser.parseString(body).getAsJsonObject();
+                String email = obj.has("email") ? obj.get("email").getAsString().trim().toLowerCase() : "";
+                String code = obj.has("code") ? obj.get("code").getAsString().trim() : "";
+                String token = obj.has("token") ? obj.get("token").getAsString().trim() : "";
+                long expiresAt = obj.has("expiresAt") ? obj.get("expiresAt").getAsLong() : 0L;
+
+                if (!code.matches("^\\d{4}$")) {
+                    sendJsonResponse(exchange, 400, Map.of("ok", false, "error", "Please enter the 4-digit code."));
+                    return;
+                }
+                if (expiresAt <= 0 || System.currentTimeMillis() > expiresAt) {
+                    sendJsonResponse(exchange, 400, Map.of("ok", false, "error", "Code expired. Please request a new 4-digit code."));
+                    return;
+                }
+
+                String expected = signOtp(email, code, expiresAt);
+                boolean valid = MessageDigest.isEqual(
+                        token.getBytes(StandardCharsets.UTF_8),
+                        expected.getBytes(StandardCharsets.UTF_8)
+                );
+
+                if (!valid) {
+                    sendJsonResponse(exchange, 400, Map.of("ok", false, "error", "Invalid 4-digit code. Please check and try again."));
+                    return;
+                }
+
+                sendJsonResponse(exchange, 200, Map.of("ok", true, "verified", true));
+            } catch (Exception e) {
+                sendJsonResponse(exchange, 500, Map.of("ok", false, "error", e.getMessage()));
+            }
+        }
+    }
+
+    static class SyncHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            enableCors(exchange);
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+            String method = exchange.getRequestMethod();
+            try {
+                if ("GET".equalsIgnoreCase(method)) {
+                    String query = exchange.getRequestURI().getRawQuery();
+                    String email = "";
+                    if (query != null && query.contains("email=")) {
+                        email = URLDecoder.decode(query.split("email=")[1].split("&")[0], StandardCharsets.UTF_8).trim().toLowerCase();
+                    }
+                    if (email.isEmpty()) {
+                        sendJsonResponse(exchange, 400, Map.of("ok", false, "error", "Missing email parameter"));
+                        return;
+                    }
+                    Optional<String> data = userWorkspaceDAO.findByEmail(email);
+                    if (data.isPresent()) {
+                        JsonObject workspaceObj = JsonParser.parseString(data.get()).getAsJsonObject();
+                        sendJsonResponse(exchange, 200, Map.of("ok", true, "found", true, "workspace", workspaceObj));
+                    } else {
+                        sendJsonResponse(exchange, 200, Map.of("ok", true, "found", false));
+                    }
+                } else if ("POST".equalsIgnoreCase(method)) {
+                    String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                    JsonObject obj = JsonParser.parseString(body).getAsJsonObject();
+                    String email = obj.get("email").getAsString().trim().toLowerCase();
+                    String name = obj.has("name") ? obj.get("name").getAsString().trim() : email;
+                    String workspaceJson = gson.toJson(obj.get("workspace"));
+                    userWorkspaceDAO.upsert(email, name, workspaceJson);
+                    sendJsonResponse(exchange, 200, Map.of("ok", true, "synced", true));
+                }
+            } catch (Exception e) {
+                sendJsonResponse(exchange, 500, Map.of("ok", false, "error", e.getMessage()));
             }
         }
     }

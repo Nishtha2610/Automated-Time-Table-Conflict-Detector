@@ -81,6 +81,14 @@ CREATE TABLE faculty_leaves (
     CONSTRAINT chk_leave_dates CHECK (start_date <= end_date)
 ) ENGINE=InnoDB;
 
+-- 7. Cross-Device User Workspace Sync Table
+CREATE TABLE user_workspaces (
+    email VARCHAR(120) PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    workspace_json LONGTEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 -- ========================================================
 -- Expanded Seed Data (Indian Faculty & Resources)
 -- ========================================================

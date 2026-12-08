@@ -180,8 +180,12 @@ export function TimetableProvider({ children }) {
   const [schedules, setSchedules] = useState(() => loadStorage('schedules', DEFAULT_SCHEDULES));
   const [leaves, setLeaves] = useState(() => loadStorage('leaves', DEFAULT_LEAVES));
 
+  const [user, setUser] = useState(() => loadStorage('auth_user', null));
+  const [syncStatus, setSyncStatus] = useState('local'); // 'synced' | 'syncing' | 'local'
+  const [isWorkspaceHydrated, setIsWorkspaceHydrated] = useState(false);
+
   const [isBackendConnected, setIsBackendConnected] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 992 : true));
 
   // Sync state to localStorage on every modification
   useEffect(() => {
@@ -207,6 +211,108 @@ export function TimetableProvider({ children }) {
   useEffect(() => {
     localStorage.setItem('chrono_leaves', JSON.stringify(leaves));
   }, [leaves]);
+
+  // Load user's cross-device synced workspace when user logs in
+  useEffect(() => {
+    if (!user?.email) {
+      setIsWorkspaceHydrated(false);
+      return;
+    }
+
+    let cancelled = false;
+    const emailKey = user.email.toLowerCase();
+
+    const hydrateWorkspace = async () => {
+      setSyncStatus('syncing');
+      try {
+        const res = await fetch(`${API_BASE}/sync?email=${encodeURIComponent(emailKey)}`, {
+          method: 'GET',
+          signal: AbortSignal.timeout(2000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && data.ok && data.found && data.workspace) {
+            const ws = data.workspace;
+            if (Array.isArray(ws.teachers)) setTeachers(ws.teachers);
+            if (Array.isArray(ws.classrooms)) setClassrooms(ws.classrooms);
+            if (Array.isArray(ws.courses)) setCourses(ws.courses);
+            if (Array.isArray(ws.sections)) setSections(ws.sections);
+            if (Array.isArray(ws.schedules)) setSchedules(ws.schedules);
+            if (Array.isArray(ws.leaves)) setLeaves(ws.leaves);
+            setSyncStatus('synced');
+            setIsWorkspaceHydrated(true);
+            return;
+          }
+          if (!cancelled) {
+            setSyncStatus('synced');
+          }
+        }
+      } catch {
+        // Fallback to local per-user workspace cache when offline
+        const cached = localStorage.getItem(`chrono_cloud_workspace_${emailKey}`);
+        if (!cancelled && cached) {
+          try {
+            const ws = JSON.parse(cached);
+            if (Array.isArray(ws.teachers)) setTeachers(ws.teachers);
+            if (Array.isArray(ws.classrooms)) setClassrooms(ws.classrooms);
+            if (Array.isArray(ws.courses)) setCourses(ws.courses);
+            if (Array.isArray(ws.sections)) setSections(ws.sections);
+            if (Array.isArray(ws.schedules)) setSchedules(ws.schedules);
+            if (Array.isArray(ws.leaves)) setLeaves(ws.leaves);
+          } catch {}
+        }
+        if (!cancelled) setSyncStatus('local');
+      }
+      if (!cancelled) setIsWorkspaceHydrated(true);
+    };
+
+    hydrateWorkspace();
+    return () => { cancelled = true; };
+  }, [user?.email]);
+
+  // Auto-sync user workspace changes across devices (MySQL + local per-user cache)
+  useEffect(() => {
+    if (!user?.email || !isWorkspaceHydrated) return;
+
+    const emailKey = user.email.toLowerCase();
+    const workspace = { teachers, classrooms, courses, sections, schedules, leaves };
+    localStorage.setItem(`chrono_cloud_workspace_${emailKey}`, JSON.stringify(workspace));
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`${API_BASE}/sync`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailKey, name: user.name, workspace }),
+          signal: AbortSignal.timeout(2000)
+        });
+        if (res.ok) {
+          setSyncStatus('synced');
+        }
+      } catch {
+        setSyncStatus('local');
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [teachers, classrooms, courses, sections, schedules, leaves, user?.email, user?.name, isWorkspaceHydrated]);
+
+  const signInWithUser = (userData) => {
+    const clean = {
+      name: String(userData.name || '').trim(),
+      email: String(userData.email || '').trim().toLowerCase()
+    };
+    localStorage.setItem('chrono_auth_user', JSON.stringify(clean));
+    setUser(clean);
+    toast.success(`Welcome, ${clean.name}! Cross-device sync is active.`);
+  };
+
+  const signOutUser = () => {
+    localStorage.removeItem('chrono_auth_user');
+    setUser(null);
+    setIsWorkspaceHydrated(false);
+    toast.info('Signed out successfully.');
+  };
 
   // Try connecting with Java backend if running
   useEffect(() => {
@@ -593,6 +699,10 @@ export function TimetableProvider({ children }) {
       validateCandidate, auditAllConflicts,
       isBackendConnected,
       API_BASE,
+      user,
+      syncStatus,
+      signInWithUser,
+      signOutUser,
       isSidebarOpen, setIsSidebarOpen
     }}>
       {children}

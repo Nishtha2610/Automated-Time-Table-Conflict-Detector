@@ -3,9 +3,10 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
-import { TimetableProvider } from './context/TimetableContext';
+import { TimetableProvider, useTimetable } from './context/TimetableContext';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
+import LoginScreen from './components/LoginScreen';
 
 import Dashboard from './pages/Dashboard';
 import WeeklyMatrix from './pages/WeeklyMatrix';
@@ -16,33 +17,59 @@ import FacultyLeaveManager from './pages/FacultyLeaveManager';
 
 import './App.css';
 
+function AppShell() {
+  const { user, isSidebarOpen, setIsSidebarOpen } = useTimetable();
+
+  if (!user) {
+    return (
+      <>
+        <LoginScreen />
+        <ToastContainer position="bottom-right" autoClose={3500} theme="dark" />
+      </>
+    );
+  }
+
+  return (
+    <BrowserRouter>
+      <div className="app-layout">
+        {/* Responsive mobile drawer backdrop */}
+        {isSidebarOpen && (
+          <div
+            className="sidebar-backdrop"
+            onClick={() => setIsSidebarOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Left-Hand Side Navigation Panel */}
+        <Sidebar />
+
+        {/* Right-Hand Side Main Content Area */}
+        <div className="app-main-viewport">
+          <Header />
+          <main className="content-scroll-area">
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/matrix" element={<WeeklyMatrix />} />
+              <Route path="/builder" element={<ScheduleBuilder />} />
+              <Route path="/conflicts" element={<ConflictReports />} />
+              <Route path="/resources" element={<ResourceManagement />} />
+              <Route path="/leaves" element={<FacultyLeaveManager />} />
+            </Routes>
+          </main>
+        </div>
+
+        {/* Toast Notification Container */}
+        <ToastContainer position="bottom-right" autoClose={3500} theme="dark" />
+      </div>
+    </BrowserRouter>
+  );
+}
+
 export default function App() {
   return (
     <TimetableProvider>
-      <BrowserRouter>
-        <div className="app-layout">
-          {/* Left-Hand Side Navigation Panel */}
-          <Sidebar />
-
-          {/* Right-Hand Side Main Content Area */}
-          <div className="app-main-viewport">
-            <Header />
-            <main className="content-scroll-area">
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/matrix" element={<WeeklyMatrix />} />
-                <Route path="/builder" element={<ScheduleBuilder />} />
-                <Route path="/conflicts" element={<ConflictReports />} />
-                <Route path="/resources" element={<ResourceManagement />} />
-                <Route path="/leaves" element={<FacultyLeaveManager />} />
-              </Routes>
-            </main>
-          </div>
-
-          {/* Toast Notification Container */}
-          <ToastContainer position="bottom-right" autoClose={3500} theme="dark" />
-        </div>
-      </BrowserRouter>
+      <AppShell />
     </TimetableProvider>
   );
 }
