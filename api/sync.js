@@ -1,19 +1,46 @@
 // Cross-Device Workspace Sync Serverless Endpoint for Vercel
-// Supports:
-// 1. Upstash / Vercel KV REST (KV_REST_API_URL + KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN)
-// 2. Cloud MySQL (MYSQL_URL or DATABASE_URL)
-// 3. Warm-instance memory fallback if no cloud DB env var is attached yet
+// Uses the same Aiven/Cloud MySQL config pattern as QueryQuest (MYSQL_URL / MYSQL_HOST)
+// Plus optional Vercel KV / Upstash Redis or warm-memory fallback.
 
 const memoryStore = globalThis.__smsWorkspaceMemory || (globalThis.__smsWorkspaceMemory = new Map());
+
+function getMysqlConfig() {
+  const uri = process.env.MYSQL_URL || process.env.DATABASE_URL;
+  if (uri) {
+    const parsed = new URL(uri);
+    const sslMode = (parsed.searchParams.get('ssl-mode') || parsed.searchParams.get('ssl') || '').toLowerCase();
+    const useSsl =
+      process.env.MYSQL_SSL === 'true' ||
+      sslMode === 'required' ||
+      sslMode === 'true' ||
+      sslMode === 'verify_ca' ||
+      sslMode === 'verify_identity';
+    return {
+      host: parsed.hostname,
+      port: Number(parsed.port || 3306),
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database: parsed.pathname ? parsed.pathname.replace(/^\//, '') || undefined : undefined,
+      ssl: useSsl ? { rejectUnauthorized: false } : undefined,
+    };
+  }
+  if (process.env.MYSQL_HOST && process.env.MYSQL_USER) {
+    return {
+      host: process.env.MYSQL_HOST,
+      port: Number(process.env.MYSQL_PORT || 3306),
+      user: process.env.MYSQL_USER,
+      password: process.env.MYSQL_PASSWORD || '',
+      database: process.env.MYSQL_DATABASE || undefined,
+      ssl: process.env.MYSQL_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+    };
+  }
+  return null;
+}
 
 function getKvConfig() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
   return url && token ? { url: url.replace(/\/$/, ''), token } : null;
-}
-
-function getMysqlUri() {
-  return process.env.MYSQL_URL || process.env.DATABASE_URL || '';
 }
 
 async function kvGet(key) {
@@ -42,20 +69,27 @@ async function kvSet(key, value) {
   return true;
 }
 
-async function getMysqlConn() {
-  const uri = getMysqlUri();
-  if (!uri) return null;
+async function getMysqlContext() {
+  const cfg = getMysqlConfig();
+  if (!cfg) return null;
   const mysql = await import('mysql2/promise');
-  const conn = await mysql.default.createConnection(uri);
+  const conn = await mysql.default.createConnection(cfg);
+  let tableRef = 'sms_user_workspaces';
+  try {
+    await conn.query('CREATE DATABASE IF NOT EXISTS `sms_meta`');
+    tableRef = '`sms_meta`.`user_workspaces`';
+  } catch {
+    // Fallback to default database table if CREATE DATABASE is restricted
+  }
   await conn.query(`
-    CREATE TABLE IF NOT EXISTS user_workspaces (
-      email VARCHAR(120) PRIMARY KEY,
-      full_name VARCHAR(100) NOT NULL,
+    CREATE TABLE IF NOT EXISTS ${tableRef} (
+      email VARCHAR(190) PRIMARY KEY,
+      full_name VARCHAR(120) NOT NULL DEFAULT '',
       workspace_json LONGTEXT NOT NULL,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )
   `);
-  return conn;
+  return { conn, tableRef };
 }
 
 export default async function handler(req, res) {
@@ -66,22 +100,17 @@ export default async function handler(req, res) {
   let conn = null;
   try {
     const kv = getKvConfig();
-    const mysqlUri = getMysqlUri();
+    const mysqlCfg = getMysqlConfig();
 
     if (req.method === 'GET') {
       const email = String(req.query?.email || '').trim().toLowerCase();
       if (!email) return res.status(400).json({ ok: false, error: 'Missing email parameter' });
 
-      if (kv) {
-        const record = await kvGet(`sms_ws:${email}`);
-        if (!record) return res.status(200).json({ ok: true, found: false, syncMode: 'kv' });
-        return res.status(200).json({ ok: true, found: true, workspace: record.workspace, syncMode: 'kv' });
-      }
-
-      if (mysqlUri) {
-        conn = await getMysqlConn();
+      if (mysqlCfg) {
+        const ctx = await getMysqlContext();
+        conn = ctx.conn;
         const [rows] = await conn.query(
-          'SELECT workspace_json FROM user_workspaces WHERE email = ?',
+          `SELECT workspace_json FROM ${ctx.tableRef} WHERE email = ?`,
           [email]
         );
         if (!rows || rows.length === 0) {
@@ -93,6 +122,12 @@ export default async function handler(req, res) {
           workspace: JSON.parse(rows[0].workspace_json),
           syncMode: 'mysql',
         });
+      }
+
+      if (kv) {
+        const record = await kvGet(`sms_ws:${email}`);
+        if (!record) return res.status(200).json({ ok: true, found: false, syncMode: 'kv' });
+        return res.status(200).json({ ok: true, found: true, workspace: record.workspace, syncMode: 'kv' });
       }
 
       const mem = memoryStore.get(email);
@@ -108,15 +143,11 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, error: 'Missing email or workspace payload' });
     }
 
-    if (kv) {
-      await kvSet(`sms_ws:${cleanEmail}`, { name: cleanName, workspace, updatedAt: Date.now() });
-      return res.status(200).json({ ok: true, synced: true, syncMode: 'kv' });
-    }
-
-    if (mysqlUri) {
-      conn = await getMysqlConn();
+    if (mysqlCfg) {
+      const ctx = await getMysqlContext();
+      conn = ctx.conn;
       await conn.query(
-        `INSERT INTO user_workspaces (email, full_name, workspace_json)
+        `INSERT INTO ${ctx.tableRef} (email, full_name, workspace_json)
          VALUES (?, ?, ?)
          ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), workspace_json = VALUES(workspace_json)`,
         [cleanEmail, cleanName, JSON.stringify(workspace)]
@@ -124,10 +155,15 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, synced: true, syncMode: 'mysql' });
     }
 
+    if (kv) {
+      await kvSet(`sms_ws:${cleanEmail}`, { name: cleanName, workspace, updatedAt: Date.now() });
+      return res.status(200).json({ ok: true, synced: true, syncMode: 'kv' });
+    }
+
     memoryStore.set(cleanEmail, { name: cleanName, workspace, updatedAt: Date.now() });
     return res.status(200).json({ ok: true, synced: true, syncMode: 'memory' });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err?.message || 'Sync error' });
+    return res.status(500).json({ ok: false, error: err?.sqlMessage || err?.message || 'Sync error' });
   } finally {
     if (conn) {
       try { await conn.end(); } catch {}
