@@ -281,10 +281,10 @@ button:disabled {
    ============================================================ */
 .app-layout {
   display: flex;
-  width: 100vw;
-  max-width: 100vw;
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* ============================================================
@@ -1867,14 +1867,16 @@ button:disabled {
 }
 
 .time-highlight-tag {
+  display: inline-block;
+  white-space: nowrap;
   background: rgba(239, 68, 68, 0.15);
   color: #f87171;
   font-family: monospace;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 800;
-  padding: 0.55rem 0.95rem;
+  padding: 0.45rem 0.85rem;
   border-radius: var(--radius-sm);
-  margin-bottom: 1.35rem;
+  margin-bottom: 0.35rem;
 }
 
 .btn-remove-clash {
@@ -2183,10 +2185,53 @@ button:disabled {
 }
 
 /* Prevent horizontal overflow & pixel cuts across all viewports */
-html, body, #root, .app-layout, .app-main-viewport, .content-scroll-area {
+html, body, #root, .app-main-viewport, .content-scroll-area {
   max-width: 100%;
   overflow-x: hidden;
   box-sizing: border-box;
+}
+
+/* Custom Theme-Blended Scrollbars (Dark & Light Mode) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 85, 247, 0.45) rgba(15, 12, 33, 0.45);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 12, 33, 0.55);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.55), rgba(99, 102, 241, 0.55));
+  border-radius: 999px;
+  border: 1.5px solid rgba(15, 12, 33, 0.55);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(135deg, rgba(192, 132, 252, 0.85), rgba(129, 140, 248, 0.85));
+}
+
+html[data-theme="light"] * {
+  scrollbar-color: #cbd5e1 #f1f5f9;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border: 1.5px solid #f1f5f9;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 .app-main-viewport,
@@ -2565,6 +2610,28 @@ html[data-theme="light"] .tab-pill-btn.active {
 }
 
 /* Tables & Weekly Matrix */
+html[data-theme="light"] .responsive-table-wrapper,
+html[data-theme="light"] .table-responsive-box {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: var(--shadow-card);
+}
+
+html[data-theme="light"] .form-section-block {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+html[data-theme="light"] .form-section-tag {
+  color: #4f46e5 !important;
+}
+
+html[data-theme="light"] .time-highlight-tag {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  border: 1px solid #fca5a5 !important;
+}
+
 html[data-theme="light"] .stylish-table th,
 html[data-theme="light"] .custom-table th,
 html[data-theme="light"] .grid-th-time,
@@ -2582,8 +2649,12 @@ html[data-theme="light"] .grid-td-slot {
   border-color: #e2e8f0 !important;
 }
 
+html[data-theme="light"] .stylish-table tbody tr:nth-child(odd) {
+  background: #ffffff !important;
+}
+
 html[data-theme="light"] .stylish-table tbody tr:nth-child(even) {
-  background: #f8fafc;
+  background: #f8fafc !important;
 }
 
 html[data-theme="light"] .stylish-table tbody tr:hover,
