@@ -8,7 +8,6 @@ import {
   FaCompress,
   FaBars,
   FaSignOutAlt,
-  FaSyncAlt,
   FaSun,
   FaMoon
 } from 'react-icons/fa';
@@ -20,7 +19,6 @@ export default function Header() {
   const {
     auditAllConflicts,
     user,
-    syncStatus,
     signOutUser,
     theme,
     toggleTheme,
@@ -129,15 +127,6 @@ export default function Header() {
           <FaPlusCircle />
           <span>New Schedule</span>
         </Link>
-
-        {/* Signed-in User & Sync Badge */}
-        {user && (
-          <div className="user-profile-pill" title={`Signed in as ${user.email} (${syncStatus === 'synced' ? 'Cloud/DB Synced' : 'Local Sync'})`}>
-            <span className={`sync-dot ${syncStatus === 'synced' ? 'online' : 'local'}`} />
-            <FaSyncAlt className={syncStatus === 'syncing' ? 'spin-icon' : ''} style={{ fontSize: '0.72rem', opacity: 0.85 }} />
-            <span className="user-pill-name">{user.name}</span>
-          </div>
-        )}
 
         {/* Sign Out Button */}
         {user && (

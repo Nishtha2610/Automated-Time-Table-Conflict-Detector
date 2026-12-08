@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaShieldAlt, FaEnvelope, FaUser, FaKey, FaArrowRight, FaSyncAlt, FaSun, FaMoon } from 'react-icons/fa';
+import { FaShieldAlt, FaEnvelope, FaUser, FaKey, FaArrowRight, FaSun, FaMoon } from 'react-icons/fa';
 import { useTimetable } from '../context/TimetableContext';
 
 export default function LoginScreen() {
@@ -146,10 +146,6 @@ export default function LoginScreen() {
             <h1 className="login-brand-title">SMS — Schedule Manager</h1>
             <p className="login-brand-sub">Automated Timetable Conflict Detector</p>
           </div>
-        </div>
-
-        <div className="login-sync-pill">
-          <FaSyncAlt /> Cross-Device Sync &amp; Passwordless OTP Sign-In
         </div>
 
         {!otpStep ? (
