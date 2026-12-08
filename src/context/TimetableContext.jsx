@@ -3,7 +3,11 @@ import { toast } from 'react-toastify';
 
 const TimetableContext = createContext();
 
-const API_BASE = 'http://localhost:8080/api';
+const IS_LOCALHOST =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+const API_BASE = IS_LOCALHOST ? 'http://localhost:8080/api' : '/api';
 const SEED_VERSION = 'v2_indian_phase2';
 
 // Expanded fallback seed data (Indian Faculty & Resources)
@@ -324,8 +328,12 @@ export function TimetableProvider({ children }) {
     toast.info('Signed out successfully.');
   };
 
-  // Try connecting with Java backend if running
+  // Try connecting with Java backend if running locally
   useEffect(() => {
+    if (!IS_LOCALHOST) {
+      setIsBackendConnected(false);
+      return;
+    }
     const syncBackend = async () => {
       try {
         const res = await fetch(`${API_BASE}/schedules`, { method: 'GET', signal: AbortSignal.timeout(1500) });
