@@ -226,27 +226,11 @@ export default function ScheduleBuilder() {
               </div>
 
               {activeTeacherLeave && (
-                <div
-                  style={{
-                    marginTop: '14px',
-                    padding: '12px 16px',
-                    borderRadius: '10px',
-                    background: 'rgba(239, 68, 68, 0.14)',
-                    border: '1px solid rgba(248, 113, 113, 0.45)',
-                    color: '#fecaca',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    flexWrap: 'wrap'
-                  }}
-                >
+                <div className="leave-alert-banner">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <FaUserClock style={{ color: '#f87171', fontSize: '1.25rem', flexShrink: 0 }} />
+                    <FaUserClock style={{ color: '#ef4444', fontSize: '1.25rem', flexShrink: 0 }} />
                     <div>
-                      <strong style={{ color: '#fca5a5', display: 'block' }}>
-                        Faculty on Leave!
-                      </strong>
+                      <strong>Faculty on Leave!</strong>
                       <span style={{ fontSize: '0.85rem' }}>
                         {selectedTeacher?.fullName} is on leave ({activeTeacherLeave.startDate} to {activeTeacherLeave.endDate}) — {activeTeacherLeave.reason}.
                         {activeTeacherLeave.substituteTeacherName && ` Substitute: ${activeTeacherLeave.substituteTeacherName}.`}
@@ -256,8 +240,7 @@ export default function ScheduleBuilder() {
                   {activeTeacherLeave.substituteTeacherId && (
                     <button
                       type="button"
-                      className="btn-glass-secondary"
-                      style={{ borderColor: '#34d399', color: '#6ee7b7', padding: '6px 12px', fontSize: '0.82rem' }}
+                      className="btn-glass-secondary leave-substitute-btn"
                       onClick={() => {
                         setFormData(prev => ({ ...prev, teacherId: String(activeTeacherLeave.substituteTeacherId) }));
                         toast.success(`Switched to substitute: ${activeTeacherLeave.substituteTeacherName}`);

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { FaShieldAlt, FaEnvelope, FaUser, FaKey, FaArrowRight, FaSyncAlt } from 'react-icons/fa';
+import { FaShieldAlt, FaEnvelope, FaUser, FaKey, FaArrowRight, FaSyncAlt, FaSun, FaMoon } from 'react-icons/fa';
 import { useTimetable } from '../context/TimetableContext';
 
 export default function LoginScreen() {
-  const { signInWithUser, API_BASE } = useTimetable();
+  const { signInWithUser, API_BASE, theme, toggleTheme } = useTimetable();
 
   const [loginName, setLoginName] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
@@ -126,6 +126,17 @@ export default function LoginScreen() {
 
   return (
     <div className="login-screen-backdrop">
+      <div className="login-theme-corner">
+        <button
+          type="button"
+          className="btn-theme-toggle"
+          onClick={toggleTheme}
+          title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+        >
+          {theme === 'dark' ? <FaSun /> : <FaMoon />}
+          <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+        </button>
+      </div>
       <div className="login-card">
         <div className="login-brand-header">
           <div className="brand-logo-spc-wrap" style={{ width: '56px', height: '56px' }}>

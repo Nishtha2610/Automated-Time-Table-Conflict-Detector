@@ -184,8 +184,18 @@ export function TimetableProvider({ children }) {
   const [syncStatus, setSyncStatus] = useState('local'); // 'synced' | 'syncing' | 'local'
   const [isWorkspaceHydrated, setIsWorkspaceHydrated] = useState(false);
 
+  const [theme, setTheme] = useState(() => localStorage.getItem('chrono_theme') || 'dark');
   const [isBackendConnected, setIsBackendConnected] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 992 : true));
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('chrono_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   // Sync state to localStorage on every modification
   useEffect(() => {
@@ -703,6 +713,8 @@ export function TimetableProvider({ children }) {
       syncStatus,
       signInWithUser,
       signOutUser,
+      theme,
+      toggleTheme,
       isSidebarOpen, setIsSidebarOpen
     }}>
       {children}

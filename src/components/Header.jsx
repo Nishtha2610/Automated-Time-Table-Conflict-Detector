@@ -8,7 +8,9 @@ import {
   FaCompress,
   FaBars,
   FaSignOutAlt,
-  FaSyncAlt
+  FaSyncAlt,
+  FaSun,
+  FaMoon
 } from 'react-icons/fa';
 import { useTimetable } from '../context/TimetableContext';
 
@@ -20,6 +22,8 @@ export default function Header() {
     user,
     syncStatus,
     signOutUser,
+    theme,
+    toggleTheme,
     isSidebarOpen,
     setIsSidebarOpen
   } = useTimetable();
@@ -148,6 +152,18 @@ export default function Header() {
             <span className="signout-label">Sign Out</span>
           </button>
         )}
+
+        {/* Theme Switcher Button (Light / Dark) */}
+        <button
+          type="button"
+          className="btn-theme-toggle"
+          onClick={toggleTheme}
+          title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+          aria-label={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+        >
+          {theme === 'dark' ? <FaSun /> : <FaMoon />}
+          <span className="theme-toggle-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+        </button>
 
         {/* Fullscreen Mode Toggle Button */}
         <button

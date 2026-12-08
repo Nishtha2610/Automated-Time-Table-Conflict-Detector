@@ -18,13 +18,13 @@ import FacultyLeaveManager from './pages/FacultyLeaveManager';
 import './App.css';
 
 function AppShell() {
-  const { user, isSidebarOpen, setIsSidebarOpen } = useTimetable();
+  const { user, theme, isSidebarOpen, setIsSidebarOpen } = useTimetable();
 
   if (!user) {
     return (
       <>
         <LoginScreen />
-        <ToastContainer position="bottom-right" autoClose={3500} theme="dark" />
+        <ToastContainer position="bottom-right" autoClose={3500} theme={theme} />
       </>
     );
   }
@@ -60,7 +60,7 @@ function AppShell() {
         </div>
 
         {/* Toast Notification Container */}
-        <ToastContainer position="bottom-right" autoClose={3500} theme="dark" />
+        <ToastContainer position="bottom-right" autoClose={3500} theme={theme} />
       </div>
     </BrowserRouter>
   );
