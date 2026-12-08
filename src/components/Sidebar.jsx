@@ -5,13 +5,15 @@ import {
   FaCalendarWeek, 
   FaPlusSquare, 
   FaExclamationCircle, 
-  FaUsersCog
+  FaUsersCog,
+  FaUserClock
 } from 'react-icons/fa';
 import { useTimetable } from '../context/TimetableContext';
 
 export default function Sidebar() {
-  const { auditAllConflicts } = useTimetable();
+  const { auditAllConflicts, leaves } = useTimetable();
   const conflictCount = auditAllConflicts().length;
+  const activeLeaveCount = leaves.filter(l => l.status !== 'CANCELLED').length;
 
   return (
     <aside className="sidebar-container">
@@ -65,6 +67,14 @@ export default function Sidebar() {
         <NavLink to="/resources" className={({ isActive }) => (isActive ? 'sidebar-link active' : 'sidebar-link')}>
           <FaUsersCog className="link-icon" />
           <span>Resource Manager</span>
+        </NavLink>
+
+        <NavLink to="/leaves" className={({ isActive }) => (isActive ? 'sidebar-link active badge-link' : 'sidebar-link badge-link')}>
+          <div className="icon-with-badge">
+            <FaUserClock className="link-icon" />
+            {activeLeaveCount > 0 && <span className="sidebar-nav-pill alert">{activeLeaveCount}</span>}
+          </div>
+          <span>Faculty Leaves</span>
         </NavLink>
       </nav>
     </aside>

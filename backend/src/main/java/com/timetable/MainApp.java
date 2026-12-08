@@ -31,6 +31,7 @@ public class MainApp {
     private static final CourseDAO courseDAO = new CourseDAO();
     private static final SectionDAO sectionDAO = new SectionDAO();
     private static final ScheduleDAO scheduleDAO = new ScheduleDAO();
+    private static final FacultyLeaveDAO facultyLeaveDAO = new FacultyLeaveDAO();
 
     public static void main(String[] args) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(PORT), 0);
@@ -41,6 +42,7 @@ public class MainApp {
         server.createContext("/api/courses", new CoursesHandler());
         server.createContext("/api/sections", new SectionsHandler());
         server.createContext("/api/schedules", new SchedulesHandler());
+        server.createContext("/api/leaves", new LeavesHandler());
         server.createContext("/api/validate", new ValidateHandler());
         server.createContext("/api/audit", new AuditHandler());
 
@@ -287,6 +289,38 @@ public class MainApp {
                         "totalConflicts", violations.size(),
                         "auditResults", violations
                 ));
+            } catch (Exception e) {
+                sendJsonResponse(exchange, 500, Map.of("error", e.getMessage()));
+            }
+        }
+    }
+
+    static class LeavesHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            enableCors(exchange);
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+            String method = exchange.getRequestMethod();
+            try {
+                if ("GET".equalsIgnoreCase(method)) {
+                    sendJsonResponse(exchange, 200, facultyLeaveDAO.findAll());
+                } else if ("POST".equalsIgnoreCase(method)) {
+                    FacultyLeave leave = gson.fromJson(new InputStreamReader(exchange.getRequestBody(), StandardCharsets.UTF_8), FacultyLeave.class);
+                    facultyLeaveDAO.insert(leave);
+                    sendJsonResponse(exchange, 201, leave);
+                } else if ("DELETE".equalsIgnoreCase(method)) {
+                    String query = exchange.getRequestURI().getQuery();
+                    if (query != null && query.contains("id=")) {
+                        int id = Integer.parseInt(query.split("id=")[1].split("&")[0]);
+                        facultyLeaveDAO.delete(id);
+                        sendJsonResponse(exchange, 200, Map.of("deleted", id));
+                    } else {
+                        sendJsonResponse(exchange, 400, Map.of("error", "Missing id parameter"));
+                    }
+                }
             } catch (Exception e) {
                 sendJsonResponse(exchange, 500, Map.of("error", e.getMessage()));
             }

@@ -11,7 +11,9 @@ import {
   FaCalendarDay,
   FaShieldAlt,
   FaArrowRight,
-  FaLightbulb
+  FaLightbulb,
+  FaUserClock,
+  FaExchangeAlt
 } from 'react-icons/fa';
 import { useTimetable } from '../context/TimetableContext';
 import { toast } from 'react-toastify';
@@ -19,10 +21,13 @@ import { toast } from 'react-toastify';
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export default function ScheduleBuilder() {
-  const { teachers, classrooms, courses, sections, addSchedule, validateCandidate } = useTimetable();
+  const { teachers, classrooms, courses, sections, addSchedule, validateCandidate, getTeacherLeaveStatus } = useTimetable();
   const navigate = useNavigate();
 
+  const today = new Date().toISOString().slice(0, 10);
+
   const [formData, setFormData] = useState({
+    scheduleDate: today,
     dayOfWeek: 'Monday',
     startTime: '09:00',
     endTime: '10:30',
@@ -37,8 +42,14 @@ export default function ScheduleBuilder() {
   const selectedCourse = useMemo(() => courses.find(co => co.id === Number(formData.courseId)), [courses, formData.courseId]);
   const selectedSection = useMemo(() => sections.find(s => s.id === Number(formData.sectionId)), [sections, formData.sectionId]);
 
+  const activeTeacherLeave = useMemo(
+    () => getTeacherLeaveStatus(formData.teacherId, formData.scheduleDate),
+    [getTeacherLeaveStatus, formData.teacherId, formData.scheduleDate]
+  );
+
   const candidate = useMemo(() => {
     return {
+      scheduleDate: formData.scheduleDate,
       teacher: selectedTeacher,
       classroom: selectedClassroom,
       course: selectedCourse,
@@ -60,6 +71,12 @@ export default function ScheduleBuilder() {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (name === 'teacherId') {
+      const leave = getTeacherLeaveStatus(value, formData.scheduleDate);
+      if (leave) {
+        toast.warning(`Faculty on Leave! ${leave.teacherName} is unavailable from ${leave.startDate} to ${leave.endDate}.`);
+      }
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -104,7 +121,7 @@ export default function ScheduleBuilder() {
             {/* Section 1: Time & Day */}
             <div className="form-section-block">
               <span className="form-section-tag">1. Schedule Window</span>
-              <div className="form-grid-3">
+              <div className="form-grid-2" style={{ marginBottom: '12px' }}>
                 <div className="styled-input-group">
                   <label><FaCalendarDay className="input-icon" /> Day of Week</label>
                   <select name="dayOfWeek" value={formData.dayOfWeek} onChange={handleChange} required>
@@ -114,6 +131,18 @@ export default function ScheduleBuilder() {
                   </select>
                 </div>
 
+                <div className="styled-input-group">
+                  <label><FaCalendarDay className="input-icon" /> Effective Date (Leave Check)</label>
+                  <input
+                    type="date"
+                    name="scheduleDate"
+                    value={formData.scheduleDate}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="form-grid-2">
                 <div className="styled-input-group">
                   <label><FaClock className="input-icon" /> Start Time</label>
                   <input 
@@ -173,11 +202,14 @@ export default function ScheduleBuilder() {
                 <div className="styled-input-group">
                   <label><FaUserTie className="input-icon" /> Faculty Instructor</label>
                   <select name="teacherId" value={formData.teacherId} onChange={handleChange} required>
-                    {teachers.map(t => (
-                      <option key={t.id} value={t.id}>
-                        {t.fullName} ({t.employeeCode}) — {t.department}
-                      </option>
-                    ))}
+                    {teachers.map(t => {
+                      const onLeave = getTeacherLeaveStatus(t.id, formData.scheduleDate);
+                      return (
+                        <option key={t.id} value={t.id}>
+                          {t.fullName} ({t.employeeCode}) — {t.department}{onLeave ? ' [ON LEAVE]' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -192,6 +224,50 @@ export default function ScheduleBuilder() {
                   </select>
                 </div>
               </div>
+
+              {activeTeacherLeave && (
+                <div
+                  style={{
+                    marginTop: '14px',
+                    padding: '12px 16px',
+                    borderRadius: '10px',
+                    background: 'rgba(239, 68, 68, 0.14)',
+                    border: '1px solid rgba(248, 113, 113, 0.45)',
+                    color: '#fecaca',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <FaUserClock style={{ color: '#f87171', fontSize: '1.25rem', flexShrink: 0 }} />
+                    <div>
+                      <strong style={{ color: '#fca5a5', display: 'block' }}>
+                        Faculty on Leave!
+                      </strong>
+                      <span style={{ fontSize: '0.85rem' }}>
+                        {selectedTeacher?.fullName} is on leave ({activeTeacherLeave.startDate} to {activeTeacherLeave.endDate}) — {activeTeacherLeave.reason}.
+                        {activeTeacherLeave.substituteTeacherName && ` Substitute: ${activeTeacherLeave.substituteTeacherName}.`}
+                      </span>
+                    </div>
+                  </div>
+                  {activeTeacherLeave.substituteTeacherId && (
+                    <button
+                      type="button"
+                      className="btn-glass-secondary"
+                      style={{ borderColor: '#34d399', color: '#6ee7b7', padding: '6px 12px', fontSize: '0.82rem' }}
+                      onClick={() => {
+                        setFormData(prev => ({ ...prev, teacherId: String(activeTeacherLeave.substituteTeacherId) }));
+                        toast.success(`Switched to substitute: ${activeTeacherLeave.substituteTeacherName}`);
+                      }}
+                    >
+                      <FaExchangeAlt /> Use Substitute ({activeTeacherLeave.substituteTeacherName})
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Action Button */}

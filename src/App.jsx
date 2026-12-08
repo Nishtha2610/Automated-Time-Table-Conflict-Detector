@@ -12,6 +12,7 @@ import WeeklyMatrix from './pages/WeeklyMatrix';
 import ScheduleBuilder from './pages/ScheduleBuilder';
 import ConflictReports from './pages/ConflictReports';
 import ResourceManagement from './pages/ResourceManagement';
+import FacultyLeaveManager from './pages/FacultyLeaveManager';
 
 import './App.css';
 
@@ -33,6 +34,7 @@ export default function App() {
                 <Route path="/builder" element={<ScheduleBuilder />} />
                 <Route path="/conflicts" element={<ConflictReports />} />
                 <Route path="/resources" element={<ResourceManagement />} />
+                <Route path="/leaves" element={<FacultyLeaveManager />} />
               </Routes>
             </main>
           </div>

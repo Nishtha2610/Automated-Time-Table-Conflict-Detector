@@ -19,7 +19,8 @@ export default function ResourceManagement() {
     teachers, setTeachers, 
     classrooms, setClassrooms, 
     courses, setCourses, 
-    sections, setSections 
+    sections, setSections,
+    isBackendConnected, API_BASE
   } = useTimetable();
 
   const [activeTab, setActiveTab] = useState('TEACHERS');
@@ -29,33 +30,48 @@ export default function ResourceManagement() {
   const [courseForm, setCourseForm] = useState({ courseCode: '', title: '', credits: 3, department: 'Computer Science' });
   const [sectionForm, setSectionForm] = useState({ sectionName: '', studentCount: 40, department: 'Computer Science' });
 
-  const handleAddTeacher = (e) => {
+  const syncPost = async (endpoint, payload) => {
+    if (!isBackendConnected) return payload;
+    try {
+      const res = await fetch(`${API_BASE}/${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) return await res.json();
+    } catch (e) {
+      console.warn(`Backend sync skipped for ${endpoint}`);
+    }
+    return payload;
+  };
+
+  const handleAddTeacher = async (e) => {
     e.preventDefault();
-    const newT = { ...teacherForm, id: Date.now() };
+    const newT = await syncPost('teachers', { ...teacherForm, id: Date.now() });
     setTeachers(prev => [...prev, newT]);
     toast.success(`Faculty member "${newT.fullName}" registered successfully!`);
     setTeacherForm({ employeeCode: '', fullName: '', email: '', department: 'Computer Science' });
   };
 
-  const handleAddRoom = (e) => {
+  const handleAddRoom = async (e) => {
     e.preventDefault();
-    const newR = { ...roomForm, capacity: Number(roomForm.capacity), id: Date.now() };
+    const newR = await syncPost('classrooms', { ...roomForm, capacity: Number(roomForm.capacity), id: Date.now() });
     setClassrooms(prev => [...prev, newR]);
     toast.success(`Classroom "${newR.roomNumber}" added!`);
     setRoomForm({ roomNumber: '', building: '', capacity: 50, roomType: 'Lecture Hall' });
   };
 
-  const handleAddCourse = (e) => {
+  const handleAddCourse = async (e) => {
     e.preventDefault();
-    const newC = { ...courseForm, credits: Number(courseForm.credits), id: Date.now() };
+    const newC = await syncPost('courses', { ...courseForm, credits: Number(courseForm.credits), id: Date.now() });
     setCourses(prev => [...prev, newC]);
     toast.success(`Course "${newC.courseCode}" registered!`);
     setCourseForm({ courseCode: '', title: '', credits: 3, department: 'Computer Science' });
   };
 
-  const handleAddSection = (e) => {
+  const handleAddSection = async (e) => {
     e.preventDefault();
-    const newS = { ...sectionForm, studentCount: Number(sectionForm.studentCount), id: Date.now() };
+    const newS = await syncPost('sections', { ...sectionForm, studentCount: Number(sectionForm.studentCount), id: Date.now() });
     setSections(prev => [...prev, newS]);
     toast.success(`Student Section "${newS.sectionName}" created!`);
     setSectionForm({ sectionName: '', studentCount: 40, department: 'Computer Science' });
