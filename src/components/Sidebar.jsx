@@ -6,12 +6,13 @@ import {
   FaPlusSquare, 
   FaExclamationCircle, 
   FaUsersCog,
-  FaUserClock
+  FaUserClock,
+  FaUserCircle
 } from 'react-icons/fa';
 import { useTimetable } from '../context/TimetableContext';
 
 export default function Sidebar() {
-  const { auditAllConflicts, leaves, isSidebarOpen, setIsSidebarOpen } = useTimetable();
+  const { auditAllConflicts, leaves, user, isSidebarOpen, setIsSidebarOpen } = useTimetable();
   const conflictCount = auditAllConflicts().length;
   const activeLeaveCount = leaves.filter(l => l.status !== 'CANCELLED').length;
 
@@ -83,6 +84,18 @@ export default function Sidebar() {
           <span>Faculty Leaves</span>
         </NavLink>
       </nav>
+
+      {user && (
+        <div className="sidebar-user-footer">
+          <div className="sidebar-user-avatar">
+            <FaUserCircle />
+          </div>
+          <div className="sidebar-user-meta">
+            <span className="sidebar-user-name">{user.name}</span>
+            <span className="sidebar-user-email">{user.email}</span>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

@@ -2839,3 +2839,64 @@ html[data-theme="light"] .leave-substitute-btn {
   border-color: #10b981 !important;
   color: #047857 !important;
 }
+
+/* Bottom-Left Sidebar User Card */
+.sidebar-user-footer {
+  margin-top: auto;
+  padding: 0.85rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(168, 85, 247, 0.1);
+  border: 1px solid rgba(168, 85, 247, 0.25);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sidebar-user-avatar {
+  font-size: 1.65rem;
+  color: #c084fc;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.sidebar-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-user-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-user-email {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-theme="light"] .sidebar-user-footer {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .sidebar-user-avatar {
+  color: #7c3aed;
+}
+
+html[data-theme="light"] .sidebar-user-name {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .sidebar-user-email {
+  color: #475569;
+}
